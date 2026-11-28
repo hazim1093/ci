@@ -27,6 +27,7 @@ jobs:
           while IFS= read -r f; do
             [[ "$f" =~ $EXCLUDE ]] && continue
             case "$f" in
+              .sops.yaml|*/.sops.yaml) continue ;; # sops config, not a secret
               *.sops.*) ;;
               *.yaml|*.yml) grep -qE '^kind: *Secret *$' "$f" || continue ;;
               *) continue ;;
