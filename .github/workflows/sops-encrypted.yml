@@ -1,0 +1,38 @@
+name: SOPS Encrypted
+
+# Fails if a secret file is committed in plaintext.
+on:
+  workflow_call:
+    inputs:
+      exclude:
+        description: Extended regex of paths to skip
+        type: string
+        default: '^$'
+
+permissions:
+  contents: read
+
+jobs:
+  sops-encrypted:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check secrets carry SOPS metadata
+        env:
+          EXCLUDE: ${{ inputs.exclude }}
+        run: |
+          # Candidates: *.sops.* files, plus any YAML that declares kind: Secret.
+          bad=0
+          while IFS= read -r f; do
+            [[ "$f" =~ $EXCLUDE ]] && continue
+            case "$f" in
+              *.sops.*) ;;
+              *.yaml|*.yml) grep -qE '^kind: *Secret *$' "$f" || continue ;;
+              *) continue ;;
+            esac
+            if ! grep -qE '^sops:|"sops" *:|^sops_mac=' "$f" || ! grep -q 'ENC\[' "$f"; then
+              echo "::error file=$f::not SOPS-encrypted"; bad=1
+            fi
+          done < <(git ls-files)
+          exit $bad
