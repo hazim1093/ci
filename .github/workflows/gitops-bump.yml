@@ -1,0 +1,99 @@
+name: GitOps Bump
+
+on:
+  workflow_call:
+    inputs:
+      repository:
+        description: GitOps repository (owner/name) that holds the kustomization
+        type: string
+        required: true
+      file:
+        description: Path of the kustomization file inside that repository
+        type: string
+        required: true
+      images:
+        description: Newline-separated <image-name>=<tag> lines; empty means nothing to bump
+        type: string
+        required: true
+      message:
+        description: Commit message for the bump
+        type: string
+        required: true
+    secrets:
+      token:
+        description: Token with write access to the GitOps repository (must be able to push to main)
+        required: true
+
+permissions: {}
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: pins
+        env:
+          IMAGES: ${{ inputs.images }}
+          FILE: ${{ inputs.file }}
+        run: |
+          set -eu
+          changes='{}'
+          while IFS= read -r line; do
+            line="$(printf '%s' "$line" | tr -d '\r' | xargs)"
+            [ -n "$line" ] || continue
+            case "$line" in
+              *=*) ;;
+              *) echo "::error::images line '$line' is not <image-name>=<tag>"; exit 1 ;;
+            esac
+            name="${line%%=*}"
+            tag="${line#*=}"
+            if ! grep -qE '^[A-Za-z0-9._/:@-]+$' <<<"$name" || [ -z "$tag" ]; then
+              echo "::error::images line '$line' has an invalid image name or empty tag"
+              exit 1
+            fi
+            changes="$(jq -c --arg p "\$.images[?(@.name=='$name')].newTag" --arg v "$tag" '.[$p] = $v' <<<"$changes")"
+          done <<<"$IMAGES"
+          if [ "$changes" != '{}' ]; then
+            echo "json=$(jq -c -n --arg f "$FILE" --argjson c "$changes" '{($f): $c}')" >>"$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.pins.outputs.json != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository }}
+          path: gitops
+          token: ${{ secrets.token }}
+
+      - name: Bump the pinned image tags
+        if: steps.pins.outputs.json != ''
+        uses: fjogeleit/yaml-update-action@v0.17.0
+        with:
+          repository: ${{ inputs.repository }}
+          workDir: gitops
+          changes: ${{ steps.pins.outputs.json }}
+          branch: main
+          method: Update
+          message: ${{ inputs.message }}
+          token: ${{ secrets.token }}
+
+      - name: Verify the pins landed on main
+        if: steps.pins.outputs.json != ''
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          REPO: ${{ inputs.repository }}
+          FILE: ${{ inputs.file }}
+          IMAGES: ${{ inputs.images }}
+        run: |
+          set -eu
+          yaml="$(gh api "repos/$REPO/contents/$FILE" -H 'Accept: application/vnd.github.raw')"
+          while IFS= read -r line; do
+            line="$(printf '%s' "$line" | tr -d '\r' | xargs)"
+            [ -n "$line" ] || continue
+            IMAGE="${line%%=*}" TAG="${line#*=}"
+            export IMAGE
+            got="$(yq '.images[] | select(.name == strenv(IMAGE)) | .newTag' <<<"$yaml")"
+            if [ "$got" != "$TAG" ]; then
+              echo "::error::$IMAGE pin is '$got', expected '$TAG' on $REPO main"
+              exit 1
+            fi
+          done <<<"$IMAGES"

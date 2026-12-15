@@ -148,6 +148,36 @@ jobs:
       tag_as_latest: ${{ inputs.tag_as_latest }}
 ```
 
+### gitops-bump
+
+Pins image tags in a kustomization (`images[].newTag`) in a GitOps repo and pushes the change straight to its `main`, then re-reads the file and fails if any pin differs. Does nothing when `images` is empty, so callers can pass an empty value when no image changed.
+
+| Input / secret | Required | Description |
+| --- | --- | --- |
+| `repository` | yes | GitOps repo, `owner/name` |
+| `file` | yes | Kustomization path inside that repo |
+| `images` | yes | Newline-separated `<image-name>=<tag>` lines |
+| `message` | yes | Commit message |
+| secret `token` | yes | Token that can push to `main` of `repository` |
+
+Caller permissions: `contents: read`.
+
+```yaml
+jobs:
+  bump:
+    permissions:
+      contents: read
+    uses: <owner>/ci/.github/workflows/gitops-bump.yml@main
+    with:
+      repository: <owner>/<gitops-repo>
+      file: path/to/kustomization.yaml
+      images: |
+        ghcr.io/<owner>/app=v1.2.3
+      message: 'chore: bump app to v1.2.3'
+    secrets:
+      token: ${{ secrets.GITOPS_TOKEN }}
+```
+
 ### k8s-preview / k8s-preview-teardown
 
 Ephemeral per-PR environments on the home-lab cluster: build `pr-<n>` images, copy the app's
