@@ -21,6 +21,7 @@ So every caller must declare the scopes its called workflow needs:
 | Workflow | Caller `permissions:` |
 | --- | --- |
 | `k8s-validation` | `contents: read` |
+| `pr-title-check` | `pull-requests: read` |
 | `secret-scan` | `contents: read`, `pull-requests: write` |
 | `docker-build-push` | `contents: read`, `packages: write` |
 | `k8s-preview` | `contents: read`, `packages: write`, `pull-requests: write`, `issues: write`, `checks: write` |
@@ -63,6 +64,23 @@ on:
     branches: [main]
     paths:
       - 'kubernetes/components/**'
+```
+
+### pr-title-check
+
+Fails the check when a PR title is not a Conventional Commit (`type(scope): description`). Reads the caller's `pull_request` event, so the caller must run it on `pull_request`. No inputs.
+
+```yaml
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  pr-title:
+    uses: hazim1093/ci/.github/workflows/pr-title-check.yml@main
 ```
 
 ### secret-scan
