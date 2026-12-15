@@ -40,6 +40,13 @@ on:
         required: false
         type: string
         default: ""
+      sha256_repo:
+        description: >-
+          Set true when the caller repo uses a SHA-256 object format. Checks out
+          with a manual fetch of the commit instead of actions/checkout.
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build-push:
@@ -52,9 +59,22 @@ jobs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Checkout
+        if: ${{ !inputs.sha256_repo }}
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      # actions/checkout cannot read a SHA-256 repo; fetch the commit by hand instead.
+      - name: Checkout (SHA-256 repo)
+        if: ${{ inputs.sha256_repo }}
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}.git"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf "x-access-token:%s" "$TOKEN" | base64 -w0)" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
 
       - name: Resolve version
         id: version

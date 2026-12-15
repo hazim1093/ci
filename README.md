@@ -120,6 +120,7 @@ in parallel; each gets its own `gha` cache scope keyed by image name.
 | `version` | Image tag; empty = the caller's latest release tag, else `latest` |
 | `tag_as_latest` | Also push `:latest` |
 | `build_args` | Newline-separated `KEY=VALUE` build arguments |
+| `sha256_repo` | Caller repo uses SHA-256 object format; checks out by fetching `$GITHUB_SHA` (default `false`) |
 
 Caller (keeps `workflow_dispatch` so it can also be run by hand):
 
