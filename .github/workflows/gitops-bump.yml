@@ -19,6 +19,10 @@ on:
         description: Commit message for the bump
         type: string
         required: true
+      runs-on:
+        description: Runner label; a self-hosted runner needs git, gh, jq and yq
+        type: string
+        default: ubuntu-latest
     secrets:
       token:
         description: Token with write access to the GitOps repository (must be able to push to main)
@@ -28,7 +32,7 @@ permissions: {}
 
 jobs:
   bump:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 5
     steps:
       - id: pins

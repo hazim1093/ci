@@ -159,6 +159,7 @@ Pins image tags in a kustomization (`images[].newTag`) in a GitOps repo and push
 | `file` | yes | Kustomization path inside that repo |
 | `images` | yes | Newline-separated `<image-name>=<tag>` lines |
 | `message` | yes | Commit message |
+| `runs-on` | no | Runner label, default `ubuntu-latest`. A self-hosted runner needs `git`, `gh`, `jq` and `yq` |
 | secret `token` | yes | Token that can push to `main` of `repository` |
 
 Caller permissions: `contents: read`.
